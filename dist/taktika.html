@@ -3473,6 +3473,26 @@ window.SIMPLE_TEMPLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3
     DB.sideTeams = DB.sideTeams || { us: null, them: null };
   }
 
+  // при первом запуске на поле уже стоят две команды — красная и синяя
+  function ensureDefaultTeams() {
+    ensureTeams();
+    if (DB.teams.length) return false;
+    const mk = (name, color, side) => ({
+      id: 'tm' + Math.random().toString(36).slice(2, 8),
+      name,
+      side,
+      color,
+      players: [1, 2, 3, 4].map((num, i) => ({ num, name: '', role: i === 0 ? 'gk' : 'free' })),
+    });
+    const one = mk('Команда 1', 'red', 'us');
+    const two = mk('Команда 2', 'blue', 'them');
+    DB.teams.push(one, two);
+    DB.sideTeams.us = one.id;
+    DB.sideTeams.them = two.id;
+    // сохранится при первом save() после загрузки доски
+    return true;
+  }
+
   function teamById(id) {
     return (DB.teams || []).find((t) => t.id === id) || null;
   }
@@ -3484,21 +3504,19 @@ window.SIMPLE_TEMPLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3
     // в каждом списке — все команды, кроме уже выбранной на другой стороне
     const usTeams = DB.teams.filter((t) => t.id !== themVal);
     const themTeams = DB.teams.filter((t) => t.id !== usVal);
-    const opt = (t, sel) => `<option value="${t.id}"${sel ? ' selected' : ''}>${esc(t.name)} · ${t.players.length} игр.</option>`;
+    const opt = (t, sel) => `<option value="${t.id}"${sel ? ' selected' : ''}>${esc(t.name)}</option>`;
     box.innerHTML = `
 <div class="ins-title">Команды</div>
 <div class="ins-block">
-  <div class="ins-title">Своя команда</div>
-  <select class="team-select" id="selSideUs">
+  <select class="team-select" id="selSideUs" title="Команда на левой половине">
     <option value=""${usVal ? '' : ' selected'}>${!usVal && state.roster.some((r) => r.team === 'us') ? '— заготовка —' : '— не выбрана —'}</option>
     ${usTeams.map((t) => opt(t, usVal === t.id)).join('')}
   </select>
 </div>
 <div class="ins-block">
-  <div class="ins-title">Соперник</div>
-  <select class="team-select" id="selSideThem">
+  <select class="team-select" id="selSideThem" title="Команда на правой половине">
     ${themTeams.map((t) => opt(t, themVal === t.id)).join('')}
-    <option value="__default__"${themVal ? '' : ' selected'}>Соперник · номера 1–4</option>
+    <option value="__default__"${themVal ? '' : ' selected'}>Соперник</option>
   </select>
 </div>
 <button class="btn-ghost" id="btnTeamAdd">+ Добавить команду</button>
@@ -4021,6 +4039,7 @@ window.SIMPLE_TEMPLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3
   function init() {
     try { DB = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { DB = {}; }
     migrateCombos();
+    ensureDefaultTeams();
     buildPitch();
     buildRail();
     const params = new URLSearchParams(location.search);
@@ -4032,7 +4051,7 @@ window.SIMPLE_TEMPLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3
     bindUI();
     if (mode === 'free') {
       state.comboId = null;
-      if (!wantSc && DB.free && Array.isArray(DB.free.steps) && PRESETS[DB.free.scenario]) {
+      if (!wantSc && DB.free && Array.isArray(DB.free.steps) && DB.free.steps.length && (DB.free.roster || []).length && PRESETS[DB.free.scenario]) {
         state.scenario = DB.free.scenario;
         state.variant = DB.free.variant || null;
         if (!state.variant && VARIANTS[state.scenario]) state.variant = VARIANTS[state.scenario][0].id;

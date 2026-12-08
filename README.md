@@ -40,6 +40,8 @@
 
 ![Команды](assets/preview-teams.png)
 
+![Комбинации и шаги](assets/preview-combos.png)
+
 ## Горячие клавиши
 
 | Клавиша | Действие |
